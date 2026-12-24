@@ -8,6 +8,7 @@ struct LocationPickerSheet: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(LocationService.self) private var locationService
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @EditAccess private var editState
     @Query private var keys: [Key]
 
     let kind: LocationRadiusKind
@@ -20,6 +21,21 @@ struct LocationPickerSheet: View {
     @State private var position: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var permissionDenied = false
     @State private var inspectedKey: Key?
+
+    private func deleteDisabledReason(for key: Key) -> LocalizedStringKey? {
+        switch editState {
+        case .requiresKey:
+            return "Unblock editing to delete keys."
+        case .requiresUnblockAll:
+            return "Unblock all apps to delete keys."
+        case .open, .sessionActive:
+            break
+        }
+        if !Key.canDelete(key, in: keys) {
+            return "At least one key must exist. Add another key before deleting this one."
+        }
+        return nil
+    }
 
     private var existingZones: [Key] {
         Key.scoped(keys, toGroup: groupID)
@@ -66,7 +82,7 @@ struct LocationPickerSheet: View {
                 LocationKeyInfoSheet(
                     key: key,
                     currentLocation: currentLocation,
-                    canDelete: Key.canDelete(key, in: keys),
+                    deleteDisabledReason: deleteDisabledReason(for: key),
                     onDelete: { delete(key) }
                 )
             }
@@ -125,7 +141,7 @@ struct LocationPickerSheet: View {
     }
 
     private func delete(_ key: Key) {
-        guard Key.canDelete(key, in: keys) else { return }
+        guard deleteDisabledReason(for: key) == nil else { return }
         modelContext.delete(key)
         inspectedKey = nil
     }

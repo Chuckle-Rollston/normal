@@ -267,6 +267,59 @@ struct BlockActionsTests {
         #expect(editSession.state == .permanent)
     }
 
+    // MARK: - unblockForAppSelectionEdit
+
+    @Test func unblockForAppSelectionEditClearsShieldsAndTimersDuringActiveSession() throws {
+        let timedUnblock = makeTimedUnblock()
+        let groupID = UUID()
+        try timedUnblock.startGroup(
+            duration: .fifteenMinutes,
+            groupId: groupID,
+            selection: FamilyActivitySelection(),
+            screenTimeService: screenTime
+        )
+
+        let unblocked = BlockActions.unblockForAppSelectionEdit(
+            editAccess: .sessionActive(endDate: nil),
+            settings: makeSettings(preventsAppDelete: true),
+            screenTimeService: screenTime,
+            timedUnblockService: timedUnblock
+        )
+
+        #expect(unblocked)
+        #expect(screenTime.unblockAllCalled)
+        #expect(screenTime.unblockAllPreventsAppDelete == true)
+        #expect(timedUnblock.activeUnblocks.isEmpty)
+        #expect(store.timedUnblocks.isEmpty)
+    }
+
+    @Test(arguments: [
+        EditProtectionState.open,
+        EditProtectionState.requiresKey,
+        EditProtectionState.requiresUnblockAll,
+    ])
+    func unblockForAppSelectionEditRejectsNonActiveEditStates(state: EditProtectionState) throws {
+        let timedUnblock = makeTimedUnblock()
+        let groupID = UUID()
+        try timedUnblock.startGroup(
+            duration: .fifteenMinutes,
+            groupId: groupID,
+            selection: FamilyActivitySelection(),
+            screenTimeService: screenTime
+        )
+
+        let unblocked = BlockActions.unblockForAppSelectionEdit(
+            editAccess: state,
+            settings: makeSettings(),
+            screenTimeService: screenTime,
+            timedUnblockService: timedUnblock
+        )
+
+        #expect(!unblocked)
+        #expect(!screenTime.unblockAllCalled)
+        #expect(timedUnblock.isGroupUnblockActive(groupId: groupID))
+    }
+
     // MARK: - validate
 
     @Test func validatePassesWithGlobalKey() throws {

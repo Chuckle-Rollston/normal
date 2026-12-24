@@ -7,6 +7,7 @@ struct ScheduleCardView: View {
     @Environment(ScheduleService.self) private var scheduleService
     @Environment(ScreenTimeService.self) private var screenTimeService
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @EditAccess private var editAccess
 
     @Query private var allSchedules: [BlockSchedule]
     @Query private var keys: [Key]
@@ -25,8 +26,8 @@ struct ScheduleCardView: View {
     @State private var showToggleConfirmation = false
     @State private var error: Error?
 
-    private var isBlocked: Bool {
-        screenTimeService.activeShieldCount() > 0
+    private var isEditBlocked: Bool {
+        editAccess.isBlocked
     }
 
     private var hasGlobalKey: Bool {
@@ -47,7 +48,7 @@ struct ScheduleCardView: View {
     }
 
     private var isLocked: Bool {
-        isBlocked || !hasGlobalKey || needsSync
+        isEditBlocked || !hasGlobalKey || needsSync
     }
 
     var body: some View {
@@ -62,17 +63,17 @@ struct ScheduleCardView: View {
         }
         .opacity((schedule.isEnabled && !isLocked) ? 1 : DS.Opacity.dim)
         .onTapGesture {
-            if needsSync {
+            if needsSync, !isEditBlocked, hasGlobalKey {
                 isReselecting = true
-            } else if !isLocked || isBlocked {
+            } else if !isLocked || isEditBlocked {
                 isEditing = true
             }
         }
         .editDeleteContextMenu(
-            isDisabled: isLocked && !needsSync,
-            isDuplicateDisabled: needsSync,
+            isDisabled: isEditBlocked || !hasGlobalKey,
+            isDuplicateDisabled: isLocked,
             onEdit: {
-                if needsSync {
+                if needsSync, !isEditBlocked, hasGlobalKey {
                     isReselecting = true
                 } else {
                     isEditing = true
@@ -85,7 +86,11 @@ struct ScheduleCardView: View {
             ScheduleFormSheet(existing: schedule)
         }
         .sheet(isPresented: $isReselecting) {
-            SelectAppsForGroupSheet(selection: reselectionBinding, customDomains: reselectionDomainsBinding)
+            SelectAppsForGroupSheet(
+                selection: reselectionBinding,
+                customDomains: reselectionDomainsBinding,
+                editProtectionMessage: BlockedMessage.schedules
+            )
         }
         .alert(
             schedule.isEnabled ? "Disable Schedule?" : "Enable Schedule?",
@@ -266,6 +271,7 @@ struct ScheduleCardView: View {
     }
 
     private func toggleEnabled() {
+        guard !isEditBlocked, hasGlobalKey else { return }
         do {
             try scheduleService.toggleEnabled(
                 schedule,
@@ -278,6 +284,7 @@ struct ScheduleCardView: View {
     }
 
     private func duplicateSchedule() {
+        guard !isEditBlocked, hasGlobalKey, !needsSync else { return }
         let ordered = allSchedules.sorted { $0.sortIndex < $1.sortIndex }
         let copy = schedule.duplicate(named: CopyNaming.name(for: schedule.name, existing: allSchedules.map(\.name)))
         withAnimation {
@@ -288,6 +295,7 @@ struct ScheduleCardView: View {
     }
 
     private func deleteSchedule() {
+        guard !isEditBlocked, hasGlobalKey else { return }
         let remaining = allSchedules.filter { $0.id != schedule.id }
         scheduleService.remove(schedule, remaining: remaining, screenTimeService: screenTimeService)
         modelContext.delete(schedule)

@@ -5,11 +5,13 @@ import SwiftUI
 
 struct SelectAppsForGroupSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @EditAccess private var editAccess
     @Query private var selectedApps: [SelectedApps]
     @Query private var allSettings: [Settings]
 
     @Binding var selection: FamilyActivitySelection
     var customDomains: Binding<[String]>?
+    var editProtectionMessage: LocalizedStringKey?
 
     @State private var workingSelection = FamilyActivitySelection()
     @State private var workingDomains: [String] = []
@@ -35,24 +37,46 @@ struct SelectAppsForGroupSheet: View {
         !sortedCategories.isEmpty || !sortedApps.isEmpty || !sortedDomains.isEmpty || showsDomains
     }
 
+    private var isSaveBlocked: Bool {
+        editProtectionMessage != nil && editAccess.isBlocked
+    }
+
     var body: some View {
+        if let editProtectionMessage {
+            sheetContent(editProtectionMessage: editProtectionMessage)
+                .editUnblockHost()
+        } else {
+            sheetContent(editProtectionMessage: nil)
+        }
+    }
+
+    private func sheetContent(editProtectionMessage: LocalizedStringKey?) -> some View {
         NavigationStack {
-            content
-                .navigationTitle("Select Apps")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { dismiss() }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") {
-                            selection = workingSelection
-                            customDomains?.wrappedValue = workingDomains
-                            dismiss()
-                        }
-                        .fontWeight(.semibold)
-                    }
+            Group {
+                if let editProtectionMessage {
+                    content
+                        .editProtectionBar(unblockAllMessage: editProtectionMessage)
+                } else {
+                    content
                 }
+            }
+            .navigationTitle("Select Apps")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        guard !isSaveBlocked else { return }
+                        selection = workingSelection
+                        customDomains?.wrappedValue = workingDomains
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                    .disabled(isSaveBlocked)
+                }
+            }
         }
         .onAppear(perform: prepare)
     }

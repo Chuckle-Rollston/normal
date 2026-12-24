@@ -7,6 +7,7 @@ struct GroupFormSheet: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(ScreenTimeService.self) private var screenTimeService
     @Environment(TimedUnblockService.self) private var timedUnblockService
+    @EditAccess private var editAccess
 
     @Query private var allGroups: [AppGroup]
     @Query private var allSettings: [Settings]
@@ -43,8 +44,12 @@ struct GroupFormSheet: View {
         existing == nil
     }
 
+    private var isEditBlocked: Bool {
+        editAccess.isBlocked
+    }
+
     private var isReadOnly: Bool {
-        !isNew && screenTimeService.activeShieldCount() > 0
+        !isNew && isEditBlocked
     }
 
     private var customDomainsEnabled: Bool {
@@ -128,11 +133,7 @@ struct GroupFormSheet: View {
             }
             .navigationTitle(isReadOnly ? "Group" : (isNew ? "New Group" : "Edit Group"))
             .navigationBarTitleDisplayMode(.inline)
-            .bottomFooter {
-                if isReadOnly {
-                    FooterMessage(text: BlockedMessage.groups)
-                }
-            }
+            .editProtectionBar(unblockAllMessage: BlockedMessage.groups)
             .toolbar {
                 if isReadOnly {
                     ToolbarItem(placement: .confirmationAction) {
@@ -145,7 +146,7 @@ struct GroupFormSheet: View {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(isNew ? "Save" : "Update", action: save)
                             .fontWeight(.semibold)
-                            .disabled(!canSave)
+                            .disabled(!canSave || isEditBlocked)
                     }
                 }
             }
@@ -163,6 +164,7 @@ struct GroupFormSheet: View {
                 onDelete: deleteGroup
             )
         }
+        .editUnblockHost()
     }
 
     private var appsReadOnlyRow: some View {
@@ -174,8 +176,9 @@ struct GroupFormSheet: View {
     }
 
     private var groupKeyDeleteAction: ((IndexSet) -> Void)? {
-        guard !isReadOnly else { return nil }
+        guard !isEditBlocked else { return nil }
         return { offsets in
+            guard !isEditBlocked else { return }
             for index in offsets {
                 modelContext.delete(groupKeys[index])
             }
@@ -207,6 +210,7 @@ struct GroupFormSheet: View {
                 } label: {
                     Label("Add Key", systemImage: "plus")
                 }
+                .disabled(isEditBlocked)
             }
         } header: {
             Text("Group Keys (Optional)")
@@ -216,7 +220,7 @@ struct GroupFormSheet: View {
     }
 
     private func deleteGroup() {
-        guard let existing else { return }
+        guard let existing, !isEditBlocked else { return }
         existing.deleteCascading(keys: allKeys, from: modelContext)
         dismiss()
     }
@@ -242,6 +246,7 @@ struct GroupFormSheet: View {
     }
 
     private func save() {
+        guard !isEditBlocked else { return }
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
 

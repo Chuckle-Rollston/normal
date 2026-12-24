@@ -6,6 +6,7 @@ struct GroupListCardView: View {
     @Environment(ScreenTimeService.self) private var screenTimeService
     @Environment(TimedUnblockService.self) private var timedUnblockService
     @Environment(\.modelContext) private var modelContext
+    @EditAccess private var editAccess
 
     @Query private var selectedApps: [SelectedApps]
     @Query private var allSettings: [Settings]
@@ -31,8 +32,8 @@ struct GroupListCardView: View {
         settings.enableCustomDomains ? appGroup.customDomains : []
     }
 
-    private var isBlocked: Bool {
-        screenTimeService.activeShieldCount() > 0
+    private var isEditBlocked: Bool {
+        editAccess.isBlocked
     }
 
     private var blockStatus: BlockStatus {
@@ -80,16 +81,16 @@ struct GroupListCardView: View {
         }
         .opacity(needsSync ? DS.Opacity.dim : 1)
         .onTapGesture {
-            if needsSync {
+            if needsSync, !isEditBlocked {
                 isReselecting = true
             } else {
                 isEditing = true
             }
         }
         .editDeleteContextMenu(
-            isDisabled: isBlocked,
+            isDisabled: isEditBlocked,
             onEdit: {
-                if needsSync {
+                if needsSync, !isEditBlocked {
                     isReselecting = true
                 } else {
                     isEditing = true
@@ -101,13 +102,18 @@ struct GroupListCardView: View {
             GroupFormSheet(existing: appGroup)
         }
         .sheet(isPresented: $isReselecting) {
-            SelectAppsForGroupSheet(selection: reselectionBinding, customDomains: reselectionDomainsBinding)
+            SelectAppsForGroupSheet(
+                selection: reselectionBinding,
+                customDomains: reselectionDomainsBinding,
+                editProtectionMessage: BlockedMessage.groups
+            )
         }
         .deleteConfirmation(
             title: "Delete Group?",
             itemName: appGroup.name,
             isPresented: $showDeleteConfirmation,
             onDelete: {
+                guard !isEditBlocked else { return }
                 appGroup.deleteCascading(keys: allKeys, from: modelContext)
             }
         )

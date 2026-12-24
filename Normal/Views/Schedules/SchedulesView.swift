@@ -5,6 +5,7 @@ struct SchedulesView: View {
     @Environment(ScreenTimeService.self) private var screenTimeService
     @Environment(ScheduleService.self) private var scheduleService
     @Environment(\.navigationCoordinator) private var navigation
+    @EditAccess private var editAccess
 
     @Query(sort: [SortDescriptor(\BlockSchedule.sortIndex)])
     private var schedules: [BlockSchedule]
@@ -17,8 +18,8 @@ struct SchedulesView: View {
         selectedApps.first?.selection.isEmpty == false
     }
 
-    private var isBlocked: Bool {
-        screenTimeService.activeShieldCount() > 0
+    private var isEditBlocked: Bool {
+        editAccess.isBlocked
     }
 
     private var hasGlobalKey: Bool {
@@ -26,12 +27,17 @@ struct SchedulesView: View {
     }
 
     private var canAdd: Bool {
-        hasAppSelection && hasGlobalKey && !isBlocked
+        hasAppSelection && hasGlobalKey && !isEditBlocked
     }
 
     var body: some View {
         NavigationStack {
             content
+                .editProtectionBar(unblockAllMessage: BlockedMessage.schedules) {
+                    if !schedules.isEmpty, !hasGlobalKey {
+                        FooterMessage(text: "Add a key in the Keys tab to manage schedules.")
+                    }
+                }
                 .navigationTitle("Schedules")
                 .settingsToolbar()
                 .toolbar {
@@ -59,27 +65,12 @@ struct SchedulesView: View {
                     ScheduleCardView(schedule: schedule)
                 }, onMove: move
             )
-            .bottomFooter {
-                if let message = bottomMessage {
-                    FooterMessage(text: message)
-                }
-            }
         }
     }
 
     private func move(from source: IndexSet, to destination: Int) {
         let reordered = SortIndexing.reorder(schedules, from: source, to: destination, sortIndex: \.sortIndex)
         scheduleService.syncAllToSharedStore(reordered)
-    }
-
-    private var bottomMessage: LocalizedStringKey? {
-        if isBlocked {
-            BlockedMessage.schedules
-        } else if !hasGlobalKey {
-            "Add a key in the Keys tab to manage schedules."
-        } else {
-            nil
-        }
     }
 
     @ViewBuilder
@@ -99,12 +90,6 @@ struct SchedulesView: View {
                 Button("Go to Keys") { navigation.show(.keys) }
                     .buttonStyle(.borderedProminent)
             }
-        } else if isBlocked {
-            ContentUnavailableView(
-                "Apps Blocked",
-                systemImage: "lock.fill",
-                description: Text("Unblock all apps to create schedules.")
-            )
         } else {
             ContentUnavailableView(
                 "No Schedules",
@@ -115,6 +100,10 @@ struct SchedulesView: View {
     }
 
     private func openSheet() {
-        screenTimeService.ifAuthorized { isShowingSheet = true }
+        guard !isEditBlocked else { return }
+        screenTimeService.ifAuthorized {
+            guard !isEditBlocked else { return }
+            isShowingSheet = true
+        }
     }
 }

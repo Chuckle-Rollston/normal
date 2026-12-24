@@ -4,6 +4,7 @@ import SwiftUI
 struct GroupsView: View {
     @Environment(ScreenTimeService.self) private var screenTimeService
     @Environment(\.modelContext) private var modelContext
+    @EditAccess private var editAccess
     @Query(sort: [SortDescriptor(\AppGroup.sortIndex)])
     private var appGroups: [AppGroup]
     @Query private var selectedApps: [SelectedApps]
@@ -15,17 +16,22 @@ struct GroupsView: View {
     @State private var durationGrant: UnblockGrant?
     @State private var unblockAlert: UnblockAlert?
 
+    private var settings: Settings {
+        allSettings.unwrapped
+    }
+
     private var hasSelection: Bool {
         selectedApps.first?.selection.isEmpty == false
     }
 
-    private var isBlocked: Bool {
-        screenTimeService.activeShieldCount() > 0
+    private var isEditBlocked: Bool {
+        editAccess.isBlocked
     }
 
     var body: some View {
         NavigationStack {
             content
+                .editProtectionBar(unblockAllMessage: BlockedMessage.groups)
                 .navigationTitle("App Groups")
                 .settingsToolbar()
                 .toolbar {
@@ -33,7 +39,7 @@ struct GroupsView: View {
                         Button(action: openSheet) {
                             Label("Add Group", systemImage: "plus")
                         }
-                        .disabled(!hasSelection || isBlocked)
+                        .disabled(!hasSelection || isEditBlocked)
                         .sheet(isPresented: $isShowingSheet) {
                             GroupFormSheet()
                         }
@@ -59,16 +65,11 @@ struct GroupsView: View {
                     )
                 }, onMove: move
             )
-            .bottomFooter {
-                if isBlocked {
-                    FooterMessage(text: BlockedMessage.groups)
-                }
-            }
             // Host the key prompt on the stable list, scoped to whichever card
             // triggered it, instead of on the card row.
             .protectedAction(
                 $authAction,
-                defaultKeyType: allSettings.unwrapped.defaultKeyType(
+                defaultKeyType: settings.defaultKeyType(
                     for: appGroups.first { $0.id == pendingGroupID }
                 ),
                 keyGroupID: pendingGroupID
@@ -94,6 +95,7 @@ struct GroupsView: View {
             } actions: {
                 Button("Create Group", action: openSheet)
                     .buttonStyle(.borderedProminent)
+                    .disabled(isEditBlocked)
             }
         } else {
             ContentUnavailableView {
@@ -105,6 +107,10 @@ struct GroupsView: View {
     }
 
     private func openSheet() {
-        screenTimeService.ifAuthorized { isShowingSheet = true }
+        guard !isEditBlocked else { return }
+        screenTimeService.ifAuthorized {
+            guard !isEditBlocked else { return }
+            isShowingSheet = true
+        }
     }
 }

@@ -8,10 +8,12 @@ struct ScheduleFormSheet: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(ScheduleService.self) private var scheduleService
     @Environment(ScreenTimeService.self) private var screenTimeService
+    @EditAccess private var editAccess
 
     @Query private var allSchedules: [BlockSchedule]
     @Query private var allSettings: [Settings]
     @Query private var selectedApps: [SelectedApps]
+    @Query private var keys: [Key]
 
     let existing: BlockSchedule?
 
@@ -33,12 +35,16 @@ struct ScheduleFormSheet: View {
         existing == nil
     }
 
-    private var isBlocked: Bool {
-        screenTimeService.activeShieldCount() > 0
+    private var isEditBlocked: Bool {
+        editAccess.isBlocked
     }
 
     private var isReadOnly: Bool {
-        !isNew && isBlocked
+        !isNew && isEditBlocked
+    }
+
+    private var hasGlobalKey: Bool {
+        Key.hasGlobalKey(in: keys)
     }
 
     private var isDurationTooShort: Bool {
@@ -126,9 +132,9 @@ struct ScheduleFormSheet: View {
             }
             .navigationTitle(isReadOnly ? "Schedule" : (isNew ? "New Schedule" : "Edit Schedule"))
             .navigationBarTitleDisplayMode(.inline)
-            .bottomFooter {
-                if isReadOnly {
-                    FooterMessage(text: BlockedMessage.schedules)
+            .editProtectionBar(unblockAllMessage: BlockedMessage.schedules) {
+                if !hasGlobalKey {
+                    FooterMessage(text: "Add a key in the Keys tab to manage schedules.")
                 }
             }
             .toolbar {
@@ -143,7 +149,7 @@ struct ScheduleFormSheet: View {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(isNew ? "Save" : "Update", action: save)
                             .fontWeight(.semibold)
-                            .disabled(!canSave)
+                            .disabled(!canSave || isEditBlocked || !hasGlobalKey)
                     }
                 }
             }
@@ -157,6 +163,7 @@ struct ScheduleFormSheet: View {
                 onDelete: deleteSchedule
             )
         }
+        .editUnblockHost()
     }
 
     private var deleteSection: some View {
@@ -291,7 +298,7 @@ struct ScheduleFormSheet: View {
     }
 
     private func deleteSchedule() {
-        guard let existing else { return }
+        guard let existing, !isEditBlocked, hasGlobalKey else { return }
         let remaining = allSchedules.filter { $0.id != existing.id }
         scheduleService.remove(existing, remaining: remaining, screenTimeService: screenTimeService)
         modelContext.delete(existing)
@@ -299,6 +306,7 @@ struct ScheduleFormSheet: View {
     }
 
     private func save() {
+        guard !isEditBlocked, hasGlobalKey else { return }
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
         let components = Calendar.current.dateComponents([.hour, .minute], from: startTime)

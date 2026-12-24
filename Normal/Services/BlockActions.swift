@@ -70,6 +70,19 @@ enum BlockActions {
         playHaptic()
     }
 
+    static func unblockForAppSelectionEdit(
+        editAccess: EditProtectionState,
+        settings: Settings,
+        screenTimeService: any ScreenTimeProviding,
+        timedUnblockService: TimedUnblockService
+    ) -> Bool {
+        guard case .sessionActive = editAccess else { return false }
+        timedUnblockService.clearAll()
+        screenTimeService.unblockAll(blockAllPreventsAppDelete: settings.blockAllPreventsAppDelete)
+        playHaptic()
+        return true
+    }
+
     static func emergencyUnblock(
         schedules: [BlockSchedule],
         screenTimeService: any ScreenTimeProviding,
