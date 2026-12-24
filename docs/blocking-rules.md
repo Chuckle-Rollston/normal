@@ -46,6 +46,7 @@ When `activeShieldCount() > 0` in the default store:
 - **Blocked:** App Select picker, removing Custom Websites, creating/editing/deleting Groups, Group Keys, Schedules, and Keys (except adding a first global key when none exist). Existing Groups, Schedules, and Keys open read-only.
 - **Allowed:** Adding Custom Websites in App Select (not in Groups or Schedules), changing a group's `Default Duration`/`Default Key`, and non-weakening Settings (Unblock Durations, app defaults, Hide Blocked Apps, Prevent App Deletion on Block All, Skip Block Without Key Confirmation, Live Activity, Appearance).
 - **Separate gates:** `Block Adult Websites` and `Prevent App Deletion` use `KeyProtectedToggle` (global key to disable); Max Daily Limits use the time-locked policy below.
+- **Edit Protection setting (`Settings → Edit Protection`):** Defaults to `When All Apps Unblocked` and can be switched to `With a Key` freely (with optional edit-unblock default duration/key overrides). Downgrading from `With a Key` back to `When All Apps Unblocked` requires verifying a global key (or an active edit session), falling back to requiring `activeShieldCount() == 0` when no usable global key exists on the device, and ends any active edit session.
 
 ## Keys and verification
 
@@ -82,7 +83,7 @@ When `activeShieldCount() > 0` in the default store:
 ## Prevent App Deletion and Emergency Unblock
 
 - **Prevent App Deletion (`denyAppRemoval`):** Enforced by **Apple's `application.denyAppRemoval`** (blocks uninstalling any app). Standalone Home toggle (global key to disable); unlinked from `Block All` by default (`blockAllPreventsAppDelete == false`). When linked in Settings, `Block All` turns it on, permanent `Unblock All` turns it off, and a timed `Unblock All` lifts it unless re-enabled after `startDate`.
-- **Emergency Unblock:** Default/max **3 uses**, each replenishing independently after a rolling 6-month (`180`-day) window, merged with Keychain (`AfterFirstUnlockThisDeviceOnly`) across reinstalls. Discards all timed unblocks, disables all schedules, overrides daily limits for today (keeping monitoring armed), and clears all default-store restrictions (including Adult Content and Prevent App Deletion).
+- **Emergency Unblock:** Default/max **3 uses**, each replenishing independently after a rolling 6-month (`180`-day) window, merged with Keychain (`AfterFirstUnlockThisDeviceOnly`) across reinstalls. Discards all timed unblocks, disables all schedules, overrides daily limits for today (keeping monitoring armed), clears all default-store restrictions (including Adult Content and Prevent App Deletion), and grants a permanent edit session until manually re-blocked.
 
 ## Extensions, widgets, Shortcuts, and Live Activities
 

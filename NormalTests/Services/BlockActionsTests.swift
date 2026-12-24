@@ -166,8 +166,12 @@ struct BlockActionsTests {
     private func emergencyUnblock(
         schedules: [BlockSchedule] = [],
         timedUnblock: TimedUnblockService? = nil,
-        usageLimit: UsageLimitService? = nil
+        usageLimit: UsageLimitService? = nil,
+        editSession: EditSessionService? = nil
     ) {
+        let session =
+            editSession
+            ?? EditSessionService(defaults: UserDefaults(suiteName: "block-actions-emg-\(UUID().uuidString)")!)
         BlockActions.emergencyUnblock(
             schedules: schedules,
             screenTimeService: screenTime,
@@ -175,7 +179,8 @@ struct BlockActionsTests {
             scheduleService: makeSchedule(),
             usageLimitService: usageLimit
                 ?? UsageLimitService(
-                    activityCenter: activity, sharedStore: store, ledger: InMemoryUsageLimitLedger(), limitShield: InMemoryDailyLimitShield())
+                    activityCenter: activity, sharedStore: store, ledger: InMemoryUsageLimitLedger(), limitShield: InMemoryDailyLimitShield()),
+            editSessionService: session
         )
     }
 
@@ -249,6 +254,17 @@ struct BlockActionsTests {
         #expect(shield.shieldedLimitIDs.isEmpty)
         #expect(usageLimit.isDayOverridden())
         #expect(activity.monitoredActivityNames.contains(monitor))
+    }
+
+    @Test func emergencyUnblockGrantsPermanentEditAccess() throws {
+        let suite = "block-actions-emergency-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let editSession = EditSessionService(defaults: defaults)
+
+        emergencyUnblock(editSession: editSession)
+
+        #expect(editSession.state == .permanent)
     }
 
     // MARK: - validate

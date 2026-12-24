@@ -103,6 +103,13 @@ struct GeneralSettingsView: View {
         Section {
             UsageSummaryView()
 
+            NavigationLink {
+                EditProtectionView(settings: settings)
+            } label: {
+                LabeledContent("Edit Protection", value: settings.editProtectionMode.shortLabel)
+            }
+            .accessibilityIdentifier("settings.editProtectionLink")
+
             AdultContentToggleView(defaultKeyType: settings.defaultKeyType)
 
             Toggle(

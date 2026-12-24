@@ -51,6 +51,7 @@ struct HomeView: View {
                     }
                 }
             }
+            .activeEditSessionBar()
             .protectedAction($authAction, defaultKeyType: settings.defaultKeyType)
             .sheet(item: $durationGrant) { grant in
                 UnblockDurationSheet(grant: grant) { timing in

@@ -56,17 +56,33 @@ enum BlockActions {
         return timing
     }
 
+    static func unblockEditing(
+        for length: UnblockLength,
+        grant: EditUnblockGrant,
+        editSessionService: EditSessionService
+    ) {
+        editSessionService.unblock(for: length, grant: grant)
+        playHaptic()
+    }
+
+    static func blockEditing(editSessionService: EditSessionService) {
+        editSessionService.block()
+        playHaptic()
+    }
+
     static func emergencyUnblock(
         schedules: [BlockSchedule],
         screenTimeService: any ScreenTimeProviding,
         timedUnblockService: TimedUnblockService,
         scheduleService: ScheduleService,
-        usageLimitService: UsageLimitService
+        usageLimitService: UsageLimitService,
+        editSessionService: EditSessionService
     ) {
         timedUnblockService.discardAll()
         scheduleService.disableAll(schedules, screenTimeService: screenTimeService)
         usageLimitService.overrideToday()
         screenTimeService.removeAllRestrictions()
+        editSessionService.grantEmergencyAccess()
         playHaptic()
     }
 

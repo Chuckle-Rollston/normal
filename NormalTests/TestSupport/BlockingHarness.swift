@@ -25,6 +25,7 @@ final class BlockingHarness {
     let scheduleService: ScheduleService
     let timedUnblock: TimedUnblockService
     let usageLimits: UsageLimitService
+    let editSession: EditSessionService
     let settings = Settings()
     let main: SelectedApps
     private(set) var schedules: [BlockSchedule] = []
@@ -54,6 +55,10 @@ final class BlockingHarness {
             sharedStore: store,
             ledger: InMemoryUsageLimitLedger(),
             limitShield: InMemoryDailyLimitShield()
+        )
+        editSession = EditSessionService(
+            defaults: UserDefaults(suiteName: "harness-edit-\(UUID().uuidString)")!,
+            clock: { clock.now }
         )
         main = SelectedApps(selection: TokenFixtures.selection(apps: mainApps), customDomains: customDomains)
         settings.blockAllPreventsAppDelete = false
@@ -160,7 +165,8 @@ final class BlockingHarness {
             screenTimeService: screenTime,
             timedUnblockService: timedUnblock,
             scheduleService: scheduleService,
-            usageLimitService: usageLimits
+            usageLimitService: usageLimits,
+            editSessionService: editSession
         )
     }
 
